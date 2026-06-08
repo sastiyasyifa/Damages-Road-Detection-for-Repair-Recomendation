@@ -1,0 +1,8 @@
+train: /content/drive/MyDrive/MAGANG/dataset/train/images
+val: /content/drive/MyDrive/MAGANG/dataset/valid/images
+
+nc: 3
+names:
+  0: pothole
+  1: crack
+  2: open_manhole

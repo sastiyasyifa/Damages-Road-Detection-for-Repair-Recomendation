@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Road Damage Detection — Pothole, Crack & Manhole</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f0f2f5;
+    --card: #ffffff;
+    --border: #e2e6ed;
+    --text: #111827;
+    --muted: #6b7280;
+    --muted-light: #9ca3af;
+    --primary: #2563eb;
+    --primary-dark: #1d4ed8;
+    --primary-light: #eff6ff;
+    --primary-border: #bfdbfe;
+    --danger: #dc2626;
+    --danger-light: #fef2f2;
+    --danger-border: #fecaca;
+    --warning: #d97706;
+    --warning-light: #fffbeb;
+    --warning-border: #fde68a;
+    --success: #16a34a;
+    --success-light: #f0fdf4;
+    --success-border: #bbf7d0;
+    --orange: #ea580c;
+    --orange-light: #fff7ed;
+    --orange-border: #fed7aa;
+    --radius: 14px;
+    --radius-sm: 8px;
+    --radius-xs: 6px;
+    --shadow-sm: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+    --shadow: 0 4px 16px rgba(0,0,0,.08);
+    --shadow-lg: 0 8px 32px rgba(0,0,0,.12);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'DM Sans', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 58px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: var(--shadow-sm);
+  }
+  .header-left { display: flex; align-items: center; gap: 10px; }
+  .header-logo {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, #1d4ed8, #3b82f6);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .header-titles h1 { font-size: 16px; font-weight: 700; color: var(--text); }
+  .header-titles p { font-size: 12px; color: var(--muted); margin-top: 1px; }
+  .header-right { display: flex; align-items: center; gap: 10px; }
+  .status-pill {
+    display: flex; align-items: center; gap: 6px;
+    padding: 5px 12px; border-radius: 99px;
+    border: 1px solid var(--border); background: var(--bg);
+    font-size: 12px; font-weight: 500; cursor: default;
+  }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); }
+  .status-dot.warn { background: var(--warning); }
+
+  /* ── Layout ── */
+  .container { max-width: 1140px; margin: 0 auto; padding: 20px 16px; }
+  .main-grid {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  @media(max-width: 860px) { .main-grid { grid-template-columns: 1fr; } }
+
+  /* ── Card ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+  }
+  .card-body { padding: 20px; }
+  .card-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .card-title { font-size: 15px; font-weight: 600; color: var(--text); }
+  .card-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex; gap: 4px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 4px;
+    margin-bottom: 16px;
+  }
+  .tab {
+    flex: 1; padding: 8px 12px;
+    border: none; background: transparent;
+    border-radius: var(--radius-xs);
+    font-size: 13px; font-weight: 500;
+    cursor: pointer; color: var(--muted);
+    transition: all .15s;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    font-family: inherit;
+  }
+  .tab.active {
+    background: var(--card);
+    color: var(--primary);
+    box-shadow: var(--shadow-sm);
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── Upload Area ── */
+  .upload-area {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius-sm);
+    padding: 28px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all .2s;
+    position: relative;
+  }
+  .upload-area:hover, .upload-area.drag {
+    border-color: var(--primary);
+    background: var(--primary-light);
+  }
+  .upload-icon-wrap {
+    width: 48px; height: 48px;
+    background: var(--primary-light);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 10px;
+    font-size: 22px;
+  }
+  .upload-area p { color: var(--muted); font-size: 13px; }
+  .upload-area .upload-hint { font-size: 11px; color: var(--muted-light); margin-top: 4px; }
+  #fileInput { display: none; }
+
+  /* ── Preview ── */
+  .preview-wrap {
+    position: relative;
+    margin-bottom: 14px;
+    display: none;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  #previewImg {
+    width: 100%;
+    max-height: 200px;
+    object-fit: cover;
+    display: block;
+  }
+  .preview-remove {
+    position: absolute; top: 8px; right: 8px;
+    width: 26px; height: 26px;
+    background: rgba(0,0,0,.5); color: #fff;
+    border: none; border-radius: 50%; cursor: pointer;
+    font-size: 14px; display: flex; align-items: center; justify-content: center;
+  }
+
+  /* ── Camera ── */
+  #videoEl {
+    width: 100%; border-radius: var(--radius-sm);
+    background: #111; display: block;
+    max-height: 200px; object-fit: cover;
+    border: 1px solid var(--border);
+  }
+  #canvasEl { display: none; }
+
+  /* ── Form Fields ── */
+  .field-label {
+    font-size: 13px; font-weight: 600; color: var(--text);
+    margin-bottom: 6px; display: flex; align-items: center; gap: 4px;
+  }
+  .field-label .req { color: var(--danger); }
+  .input-wrap { position: relative; }
+  .input-icon {
+    position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+    color: var(--muted-light); font-size: 14px; pointer-events: none;
+  }
+  .form-input {
+    width: 100%;
+    padding: 9px 12px 9px 32px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+    font-size: 13px;
+    background: #fff;
+    color: var(--text);
+    font-family: inherit;
+    transition: border .15s, box-shadow .15s;
+  }
+  .form-input:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(37,99,235,.1);
+  }
+  .form-input::placeholder { color: var(--muted-light); }
+  .coord-row { display: flex; gap: 8px; }
+  .coord-row .input-wrap { flex: 1; }
+
+  /* ── Buttons ── */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 9px 16px; border-radius: var(--radius-xs);
+    border: none; font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: all .15s;
+    font-family: inherit;
+  }
+  .btn-primary {
+    background: var(--primary); color: #fff;
+    width: 100%; padding: 11px;
+    font-size: 14px; border-radius: var(--radius-sm);
+    margin-top: 12px;
+  }
+  .btn-primary:hover:not(:disabled) { background: var(--primary-dark); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(37,99,235,.3); }
+  .btn-primary:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
+  .btn-outline {
+    background: var(--bg); color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-outline:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+  .btn-sm { padding: 6px 12px; font-size: 12px; border-radius: var(--radius-xs); }
+  .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
+  .btn-ghost:hover { background: var(--bg); color: var(--text); }
+  .btn-gps { background: var(--primary-light); color: var(--primary); border: 1px solid var(--primary-border); padding: 9px 12px; border-radius: var(--radius-xs); }
+  .btn-gps:hover { background: var(--primary); color: #fff; }
+  .btn-refresh { background: var(--card); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 7px 14px; font-size: 12px; font-weight: 500; font-family: inherit; cursor: pointer; display: flex; align-items: center; gap: 5px; transition: all .15s; }
+  .btn-refresh:hover { border-color: var(--primary); color: var(--primary); }
+  .btn-del { background: var(--danger-light); color: var(--danger); border: 1px solid var(--danger-border); font-size: 11px; padding: 4px 10px; border-radius: var(--radius-xs); cursor: pointer; font-family: inherit; font-weight: 500; transition: all .15s; }
+  .btn-del:hover { background: var(--danger); color: #fff; }
+
+  /* ── GPS Row ── */
+  .gps-row { display: flex; gap: 8px; align-items: stretch; }
+  .gps-row .input-wrap { flex: 1; }
+  .gps-status { font-size: 11px; color: var(--muted); margin-top: 5px; min-height: 16px; }
+
+  /* ── Result Box ── */
+  #resultBox {
+    margin-top: 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    display: none;
+    overflow: hidden;
+    animation: fadeIn .3s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .result-header { padding: 14px 16px; background: var(--bg); border-bottom: 1px solid var(--border); }
+  .result-header h3 { font-size: 13px; font-weight: 600; color: var(--text); }
+  .result-body { padding: 14px 16px; }
+  .result-score-row { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .result-score-num { font-size: 32px; font-weight: 700; font-family: 'DM Mono', monospace; color: var(--text); }
+  .result-dmg-row { padding: 7px 0; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+  .result-dmg-row:last-child { border-bottom: none; }
+  .result-conf { font-size: 11px; color: var(--muted); background: var(--bg); padding: 2px 8px; border-radius: 99px; }
+  .rec-box { margin-top: 12px; padding: 10px 12px; border-radius: var(--radius-xs); display: flex; gap: 8px; align-items: flex-start; font-size: 12px; }
+  .rec-box.kritis { background: var(--danger-light); border: 1px solid var(--danger-border); color: var(--danger); }
+  .rec-box.tinggi { background: var(--orange-light); border: 1px solid var(--orange-border); color: var(--orange); }
+  .rec-box.sedang { background: var(--warning-light); border: 1px solid var(--warning-border); color: var(--warning); }
+  .rec-box.rendah { background: var(--success-light); border: 1px solid var(--success-border); color: var(--success); }
+  .rec-box .rec-title { font-weight: 600; margin-bottom: 2px; }
+
+  /* ── Score Badge ── */
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px; border-radius: 99px;
+    font-size: 12px; font-weight: 700; letter-spacing: .02em;
+  }
+  .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; }
+  .badge-kritis { background: var(--danger-light); color: var(--danger); border: 1px solid var(--danger-border); }
+  .badge-kritis::before { background: var(--danger); }
+  .badge-tinggi { background: var(--orange-light); color: var(--orange); border: 1px solid var(--orange-border); }
+  .badge-tinggi::before { background: var(--orange); }
+  .badge-sedang { background: var(--warning-light); color: var(--warning); border: 1px solid var(--warning-border); }
+  .badge-sedang::before { background: var(--warning); }
+  .badge-rendah { background: var(--success-light); color: var(--success); border: 1px solid var(--success-border); }
+  .badge-rendah::before { background: var(--success); }
+  .badge-none { background: var(--bg); color: var(--muted); border: 1px solid var(--border); }
+
+  /* ── Damage Chips ── */
+  .dmg-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .dmg-chip {
+    font-size: 11px; font-weight: 500;
+    padding: 3px 9px; border-radius: 99px;
+    border: 1px solid var(--border); color: var(--muted);
+  }
+  .dmg-chip.pothole { background: var(--danger-light); border-color: var(--danger-border); color: var(--danger); }
+  .dmg-chip.crack { background: var(--warning-light); border-color: var(--warning-border); color: var(--warning); }
+  .dmg-chip.manhole { background: var(--primary-light); border-color: var(--primary-border); color: var(--primary); }
+
+  /* ── Ranking Panel ── */
+  .rank-panel { display: flex; flex-direction: column; gap: 0; }
+  .rank-item {
+    border-bottom: 1px solid var(--border);
+    padding: 16px 20px;
+    display: flex;
+    gap: 14px;
+    transition: background .15s;
+    cursor: default;
+    position: relative;
+  }
+  .rank-item:last-child { border-bottom: none; }
+  .rank-item:hover { background: #fafbfc; }
+  .rank-num-wrap { flex-shrink: 0; padding-top: 2px; }
+  .rank-num {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 2px solid var(--border);
+    color: var(--muted);
+    font-size: 13px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .rank-num.r1 { background: #fef2f2; border-color: var(--danger); color: var(--danger); }
+  .rank-num.r2 { background: var(--orange-light); border-color: var(--orange); color: var(--orange); }
+  .rank-num.r3 { background: var(--warning-light); border-color: var(--warning); color: var(--warning); }
+  .rank-content { flex: 1; min-width: 0; }
+  .rank-loc {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 14px; font-weight: 600;
+    color: var(--text); margin-bottom: 6px;
+  }
+  .rank-loc-icon { color: var(--muted); font-size: 13px; flex-shrink: 0; }
+  .rank-score-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .rank-score-num { font-size: 26px; font-weight: 700; font-family: 'DM Mono', monospace; }
+  .rank-score-num.kritis { color: var(--danger); }
+  .rank-score-num.tinggi { color: var(--orange); }
+  .rank-score-num.sedang { color: var(--warning); }
+  .rank-score-num.rendah { color: var(--success); }
+  .rank-dmg-count { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+  .rank-rec {
+    padding: 8px 10px; border-radius: var(--radius-xs);
+    font-size: 11px; margin-top: 8px; border: 1px solid transparent;
+  }
+  .rank-rec-title { font-weight: 600; margin-bottom: 2px; }
+  .rank-rec-sub { opacity: .8; }
+  .rank-rec.kritis { background: var(--danger-light); border-color: var(--danger-border); color: var(--danger); }
+  .rank-rec.tinggi { background: var(--orange-light); border-color: var(--orange-border); color: var(--orange); }
+  .rank-rec.sedang { background: var(--warning-light); border-color: var(--warning-border); color: var(--warning); }
+  .rank-rec.rendah { background: var(--success-light); border-color: var(--success-border); color: var(--success); }
+  .rank-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0; }
+  .rank-thumb {
+    width: 110px; height: 80px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: transform .15s;
+  }
+  .rank-thumb:hover { transform: scale(1.03); }
+  .rank-time { font-size: 10px; color: var(--muted-light); text-align: right; }
+  .rank-actions { display: flex; gap: 6px; flex-direction: column; align-items: flex-end; }
+
+  /* ── Expand/Collapse ── */
+  .rank-collapse-btn {
+    position: absolute; top: 16px; right: 20px;
+    background: none; border: none; cursor: pointer;
+    color: var(--muted); font-size: 16px; padding: 2px;
+  }
+  .rank-collapse-btn:hover { color: var(--text); }
+
+  /* ── Load More ── */
+  .load-more-wrap {
+    padding: 14px 20px;
+    text-align: center;
+    border-top: 1px solid var(--border);
+  }
+
+  /* ── Loader ── */
+  .loader { text-align: center; padding: 40px 20px; color: var(--muted); font-size: 13px; }
+  .spinner {
+    display: inline-block; width: 18px; height: 18px;
+    border: 2px solid var(--border); border-top-color: var(--primary);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    margin-right: 8px; vertical-align: middle;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Modal ── */
+  .image-modal {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,.88); z-index: 9999;
+    justify-content: center; align-items: center;
+    animation: fadeIn .2s ease;
+  }
+  .modal-image { max-width: 95%; max-height: 92vh; border-radius: 12px; box-shadow: var(--shadow-lg); }
+  .close-modal {
+    position: absolute; top: 18px; right: 24px;
+    font-size: 32px; color: rgba(255,255,255,.7);
+    cursor: pointer; line-height: 1;
+    transition: color .15s;
+  }
+  .close-modal:hover { color: #fff; }
+
+  /* ── Input error state ── */
+  .form-input.input-error {
+    border-color: var(--danger);
+    background: var(--danger-light);
+    box-shadow: 0 0 0 3px rgba(220,38,38,.1);
+  }
+  .field-error {
+    display: none;
+    font-size: 11px;
+    color: var(--danger);
+    margin-top: 5px;
+    align-items: center;
+    gap: 4px;
+    font-weight: 500;
+  }
+  .field-error.show { display: flex; }
+
+  /* ── Section spacing ── */
+  .section-gap { margin-top: 12px; }
+  .divider { height: 1px; background: var(--border); margin: 14px 0; }
+
+  /* ── Empty state ── */
+  .empty-state { text-align: center; padding: 48px 24px; color: var(--muted); }
+  .empty-state .empty-icon { font-size: 36px; margin-bottom: 10px; }
+  .empty-state p { font-size: 13px; }
+
+  /* ── Scrollable ranking list ── */
+  .rank-scroll { max-height: calc(100vh - 120px); overflow-y: auto; }
+  .rank-scroll::-webkit-scrollbar { width: 5px; }
+  .rank-scroll::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 99px; }
+</style>
+</head>
+<body>
+
+<!-- ── Header ── -->
+<header>
+  <div class="header-left">
+    <div class="header-logo">🛣️</div>
+    <div class="header-titles">
+      <h1>Road Damage Detection</h1>
+      <p>Pothole · Crack · Manhole</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="status-pill">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="modelStatus">Mengecek...</span>
+    </div>
+    <button class="btn-refresh" onclick="loadRankings();loadStats();">
+      <span>⟳</span> Refresh Data
+    </button>
+  </div>
+</header>
+
+<div class="container">
+  <div class="main-grid">
+
+    <!-- ── Left: Input ── -->
+    <div>
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Input Deteksi</div>
+          </div>
+        </div>
+        <div class="card-body">
+
+          <!-- Tabs -->
+          <div class="tabs">
+            <button class="tab active" onclick="switchTab('upload')">
+              <span>📁</span> Upload Foto
+            </button>
+            <button class="tab" onclick="switchTab('camera')">
+              <span>📷</span> Kamera
+            </button>
+          </div>
+
+          <!-- Upload Tab -->
+          <div class="tab-panel active" id="tab-upload">
+            <div class="upload-area" id="uploadArea"
+              onclick="document.getElementById('fileInput').click()"
+              ondragover="event.preventDefault();this.classList.add('drag')"
+              ondragleave="this.classList.remove('drag')"
+              ondrop="handleDrop(event)">
+              <div class="upload-icon-wrap">📸</div>
+              <p style="font-weight:500">Klik atau drag foto ke sini</p>
+              <p class="upload-hint">Format: JPG, PNG, WEBP</p>
+            </div>
+            <input type="file" id="fileInput" accept="image/*" onchange="handleFileSelect(event)"/>
+          </div>
+
+          <!-- Camera Tab -->
+          <div class="tab-panel" id="tab-camera">
+            <video id="videoEl" autoplay playsinline muted></video>
+            <canvas id="canvasEl"></canvas>
+            <div style="display:flex;gap:8px;margin-top:10px">
+              <button class="btn btn-outline btn-sm" style="flex:1" onclick="startCamera()">▶ Mulai Kamera</button>
+              <button class="btn btn-primary" style="flex:1;margin:0;padding:9px" onclick="capturePhoto()" id="captureBtn" disabled>📸 Ambil Foto</button>
+            </div>
+          </div>
+
+          <!-- Preview -->
+          <div class="preview-wrap" id="previewWrap">
+            <img id="previewImg" src="" alt="Preview"/>
+            <button class="preview-remove" onclick="removePreview()">✕</button>
+          </div>
+
+          <div class="divider"></div>
+
+          <!-- Nama Jalan -->
+          <div class="section-gap">
+            <div class="field-label">Nama Jalan <span class="req">*</span></div>
+            <div class="input-wrap">
+              <span class="input-icon">📍</span>
+              <input type="text" class="form-input" id="addressInput"
+                placeholder="Masukkan nama jalan"
+                oninput="onAddressInput(this)"/>
+            </div>
+            <div class="field-error" id="addressError">
+              ⚠️ Nama jalan wajib diisi sebelum melakukan deteksi
+            </div>
+          </div>
+
+          <!-- Koordinat -->
+          <div class="section-gap" style="margin-top:10px">
+            <div class="field-label">Koordinat <span style="font-weight:400;color:var(--muted)">(opsional)</span></div>
+            <div class="gps-row">
+              <div class="input-wrap">
+                <span class="input-icon">🌐</span>
+                <input type="number" class="form-input" id="latInput" placeholder="Latitude" step="any"/>
+              </div>
+              <div class="input-wrap">
+                <span class="input-icon">🌐</span>
+                <input type="number" class="form-input" id="lonInput" placeholder="Longitude" step="any"/>
+              </div>
+              <button class="btn btn-gps" onclick="getGPS()" title="Ambil GPS otomatis">📍</button>
+            </div>
+            <div class="gps-status" id="gpsStatus"></div>
+          </div>
+
+          <!-- Detect Button -->
+          <button class="btn btn-primary" id="detectBtn" onclick="submitDetect()" disabled>
+            🔍 Deteksi Kerusakan
+          </button>
+
+          <!-- Result -->
+          <div id="resultBox">
+            <div class="result-header">
+              <h3>✅ Hasil Deteksi</h3>
+            </div>
+            <div class="result-body" id="resultContent"></div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Right: Rankings ── -->
+    <div>
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Ranking Prioritas Perbaikan</div>
+            <div class="card-sub">Diurutkan berdasarkan tingkat prioritas (skor tertinggi)</div>
+          </div>
+        </div>
+        <div class="rank-scroll">
+          <div id="rankingList">
+            <div class="loader"><span class="spinner"></span>Memuat data...</div>
+          </div>
+          <div class="load-more-wrap" id="loadMoreWrap" style="display:none">
+            <button class="btn btn-outline btn-sm" onclick="toggleShowAll()">
+              <span id="loadMoreIcon">▼</span> <span id="loadMoreText">Lihat Selengkapnya</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── Modal ── -->
+<div id="imageModal" class="image-modal" onclick="closeImageModal()">
+  <span class="close-modal">&times;</span>
+  <img id="modalImage" class="modal-image" onclick="event.stopPropagation()"/>
+</div>
+
+<script>
+const API = "http://localhost:8000";
+let currentFile = null;
+let cameraStream = null;
+let allRankings = [];
+let showAll = false;
+const INITIAL_SHOW = 5;
+
+// ─── Init ───────────────────────────────────────────────────────
+window.addEventListener("load", () => {
+  checkModel();
+  loadRankings();
+});
+
+async function checkModel() {
+  const dot = document.getElementById("statusDot");
+  const el  = document.getElementById("modelStatus");
+  try {
+    const r = await fetch(`${API}/stats`);
+    if (r.ok) {
+      el.textContent = "Model siap";
+      dot.className = "status-dot";
+    } else throw new Error();
+  } catch {
+    el.textContent = "Model belum dimuat";
+    dot.className = "status-dot warn";
+  }
+}
+
+// ─── Tabs ───────────────────────────────────────────────────────
+function switchTab(tab) {
+  const tabs = ["upload","camera"];
+  document.querySelectorAll(".tab").forEach((t,i) => t.classList.toggle("active", tabs[i]===tab));
+  document.querySelectorAll(".tab-panel").forEach((p,i) => p.classList.toggle("active", tabs[i]===tab));
+  if (tab === "camera") startCamera(); else stopCamera();
+}
+
+// ─── File Upload ────────────────────────────────────────────────
+function handleFileSelect(e) { setFile(e.target.files[0]); }
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById("uploadArea").classList.remove("drag");
+  setFile(e.dataTransfer.files[0]);
+}
+function setFile(file) {
+  if (!file) return;
+  currentFile = file;
+  showPreview(URL.createObjectURL(file));
+}
+function removePreview() {
+  currentFile = null;
+  document.getElementById("previewWrap").style.display = "none";
+  document.getElementById("previewImg").src = "";
+  document.getElementById("resultBox").style.display = "none";
+  document.getElementById("fileInput").value = "";
+  updateDetectBtn();
+}
+
+// ─── Camera ─────────────────────────────────────────────────────
+async function startCamera() {
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    const v = document.getElementById("videoEl");
+    v.srcObject = cameraStream;
+    document.getElementById("captureBtn").disabled = false;
+  } catch(err) { alert("Tidak bisa akses kamera: " + err.message); }
+}
+function stopCamera() {
+  if (cameraStream) { cameraStream.getTracks().forEach(t=>t.stop()); cameraStream=null; }
+}
+function capturePhoto() {
+  const v = document.getElementById("videoEl");
+  const c = document.getElementById("canvasEl");
+  c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext("2d").drawImage(v, 0, 0);
+  c.toBlob(blob => {
+    currentFile = new File([blob], `capture_${Date.now()}.jpg`, { type:"image/jpeg" });
+    showPreview(URL.createObjectURL(blob));
+  }, "image/jpeg", 0.92);
+}
+function showPreview(url) {
+  const img = document.getElementById("previewImg");
+  img.src = url;
+  document.getElementById("previewWrap").style.display = "block";
+  document.getElementById("resultBox").style.display = "none";
+  updateDetectBtn();
+}
+
+// ─── Address input handler ───────────────────────────────────────
+function onAddressInput(input) {
+  // Kapital huruf pertama setiap kata
+  const pos = input.selectionStart;
+  input.value = toTitleCase(input.value);
+  input.setSelectionRange(pos, pos);
+
+  // Hapus error state saat user mulai mengetik
+  if (input.value.trim().length > 0) {
+    input.classList.remove("input-error");
+    document.getElementById("addressError").classList.remove("show");
+  }
+  updateDetectBtn();
+}
+
+function toTitleCase(str) {
+  return str.replace(/\b\w/g, c => c.toUpperCase());
+}
+
+function updateDetectBtn() {
+  const hasFile = currentFile !== null;
+  const hasAddr = document.getElementById("addressInput").value.trim().length > 0;
+  document.getElementById("detectBtn").disabled = !(hasFile && hasAddr);
+}
+
+// ─── GPS ────────────────────────────────────────────────────────
+function getGPS() {
+  const status = document.getElementById("gpsStatus");
+  status.textContent = "⏳ Mengambil lokasi...";
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      document.getElementById("latInput").value = pos.coords.latitude.toFixed(6);
+      document.getElementById("lonInput").value = pos.coords.longitude.toFixed(6);
+      status.textContent = `✅ GPS berhasil (akurasi ±${Math.round(pos.coords.accuracy)}m)`;
+    },
+    err => { status.textContent = "❌ GPS gagal: " + err.message; }
+  );
+}
+
+// ─── Detect ─────────────────────────────────────────────────────
+async function submitDetect() {
+  if (!currentFile) return;
+
+  // Validasi nama jalan wajib diisi
+  const addrInput = document.getElementById("addressInput");
+  const addr = addrInput.value.trim();
+  if (!addr) {
+    addrInput.classList.add("input-error");
+    document.getElementById("addressError").classList.add("show");
+    addrInput.focus();
+    return;
+  }
+
+  // Capitalize sebelum dikirim
+  const addrFinal = toTitleCase(addr);
+  addrInput.value = addrFinal;
+
+  const btn = document.getElementById("detectBtn");
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner"></span> Memproses...`;
+
+  const form = new FormData();
+  form.append("file", currentFile);
+  const lat = document.getElementById("latInput").value;
+  const lon = document.getElementById("lonInput").value;
+  if (lat) form.append("latitude", lat);
+  if (lon) form.append("longitude", lon);
+  form.append("address", addrFinal);
+
+  try {
+    const res  = await fetch(`${API}/detect`, { method:"POST", body:form });
+    if (!res.ok) { const e = await res.json(); throw new Error(e.detail); }
+    const data = await res.json();
+    showResult(data);
+    loadRankings();
+  } catch(err) {
+    alert("Error: " + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = "🔍 Deteksi Kerusakan";
+  }
+}
+
+function showResult(data) {
+  const cls = scoreCls(data.priority_label);
+  let dmgHtml = "";
+
+  if (data.damages.length === 0) {
+    dmgHtml = `<p style="color:var(--muted);font-size:13px;padding:8px 0">Tidak ada kerusakan terdeteksi.</p>`;
+  } else {
+    dmgHtml = data.damages.map(d => `
+      <div class="result-dmg-row">
+        <span style="font-weight:500">${d.display_name}</span>
+        <span class="result-conf">conf: ${(d.confidence*100).toFixed(0)}%</span>
+      </div>
+    `).join("");
+  }
+
+  const recCls = cls;
+  const recIcon = { kritis:"⚠️", tinggi:"🔶", sedang:"🔸", rendah:"ℹ️" }[cls] || "ℹ️";
+  const recSub = {
+    kritis: "Risiko tinggi menyebabkan kecelakaan",
+    tinggi: "Kerusakan dapat semakin parah jika dibiarkan",
+    sedang: "Lakukan pemantauan secara berkala",
+    rendah: "Pantau secara rutin"
+  }[cls] || "";
+
+  document.getElementById("resultContent").innerHTML = `
+    <div class="result-score-row">
+      <div class="result-score-num">${data.priority_score}</div>
+      <div>
+        <div class="badge badge-${cls}">${data.priority_label}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:5px">
+          🔧 ${data.damage_count} kerusakan terdeteksi
+        </div>
+      </div>
+    </div>
+    ${dmgHtml}
+    ${data.recommendation ? `
+      <div class="rec-box ${recCls}">
+        <div style="font-size:16px;line-height:1">${recIcon}</div>
+        <div>
+          <div class="rec-title">Rekomendasi: ${data.recommendation}</div>
+          ${recSub ? `<div>${recSub}</div>` : ""}
+          ${data.target_time && data.target_time !== "-" ? `<div style="margin-top:3px;opacity:.8">Target: ${data.target_time}</div>` : ""}
+        </div>
+      </div>
+    ` : ""}
+    ${data.location?.address ? `<p style="font-size:11px;color:var(--muted);margin-top:10px">📍 ${data.location.address}</p>` : ""}
+  `;
+
+  document.getElementById("resultBox").style.display = "block";
+}
+
+// ─── Rankings ───────────────────────────────────────────────────
+async function loadRankings() {
+  const list = document.getElementById("rankingList");
+  list.innerHTML = `<div class="loader"><span class="spinner"></span>Memuat data...</div>`;
+  try {
+    const res  = await fetch(`${API}/rankings`);
+    const data = await res.json();
+    allRankings = data.rankings || [];
+    renderRankings();
+  } catch {
+    list.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><p>Gagal memuat data.<br>Pastikan backend berjalan.</p></div>`;
+  }
+}
+
+function renderRankings() {
+  const list = document.getElementById("rankingList");
+  const wrap = document.getElementById("loadMoreWrap");
+
+  if (allRankings.length === 0) {
+    list.innerHTML = `<div class="empty-state"><div class="empty-icon">🛣️</div><p>Belum ada data.<br>Upload foto jalan untuk mulai deteksi.</p></div>`;
+    wrap.style.display = "none";
+    return;
+  }
+
+  const toShow = showAll ? allRankings : allRankings.slice(0, INITIAL_SHOW);
+
+  list.innerHTML = toShow.map(r => {
+    const cls  = scoreCls(r.priority_label);
+    const rankCls = r.rank <= 3 ? `r${r.rank}` : "";
+    const loc  = r.address || (r.latitude ? `${r.latitude.toFixed(4)}, ${r.longitude.toFixed(4)}` : "Lokasi tidak tersedia");
+    const dmgs = r.damages.map(d => `<span class="dmg-chip ${d.type}">${d.display_name}</span>`).join("");
+    const time = r.created_at ? r.created_at.replace("T"," ").substring(0,16) : "";
+    const rec  = r.recommendation || "";
+    const recSub = {
+      kritis: "Risiko tinggi menyebabkan kecelakaan",
+      tinggi: "Kerusakan dapat semakin parah jika dibiarkan",
+      sedang: "Lakukan pemantauan secara berkala",
+      rendah: "Pantau secara rutin"
+    }[cls] || "";
+
+    return `
+      <div class="rank-item">
+        <div class="rank-num-wrap">
+          <div class="rank-num ${rankCls}">${r.rank}</div>
+        </div>
+        <div class="rank-content">
+          <div class="rank-loc">
+            <span class="rank-loc-icon">📍</span>
+            <span>${loc}</span>
+          </div>
+          <div class="rank-score-row">
+            <span class="rank-score-num ${cls}">${r.priority_score}</span>
+            <span class="badge badge-${cls}">${r.priority_label}</span>
+          </div>
+          <div class="rank-dmg-count">
+            🔧 ${r.damage_count} kerusakan terdeteksi
+          </div>
+          <div class="dmg-chips">
+            ${dmgs || '<span class="dmg-chip">Tidak ada kerusakan</span>'}
+          </div>
+          ${rec ? `
+            <div class="rank-rec ${cls}">
+              <div class="rank-rec-title">Rekomendasi: ${rec}</div>
+              ${recSub ? `<div class="rank-rec-sub">${recSub}</div>` : ""}
+            </div>
+          ` : ""}
+        </div>
+        <div class="rank-right">
+          <img class="rank-thumb"
+            src="${API}${r.image_url}"
+            onclick="openImageModal('${API}${r.image_url}')"
+            onerror="this.style.display='none'"
+            title="Lihat gambar penuh"/>
+          <div class="rank-time">🕒 ${time}</div>
+          <button class="btn-del" onclick="deleteEntry(${r.id})">Hapus</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  if (allRankings.length > INITIAL_SHOW) {
+    wrap.style.display = "block";
+    document.getElementById("loadMoreIcon").textContent = showAll ? "▲" : "▼";
+    document.getElementById("loadMoreText").textContent = showAll ? "Tampilkan Lebih Sedikit" : "Lihat Selengkapnya";
+  } else {
+    wrap.style.display = "none";
+  }
+}
+
+function toggleShowAll() {
+  showAll = !showAll;
+  renderRankings();
+}
+
+async function deleteEntry(id) {
+  if (!confirm("Hapus data ini?")) return;
+  await fetch(`${API}/detections/${id}`, { method:"DELETE" });
+  loadRankings();
+}
+
+// ─── Modal ──────────────────────────────────────────────────────
+function openImageModal(src) {
+  document.getElementById("modalImage").src = src;
+  document.getElementById("imageModal").style.display = "flex";
+}
+function closeImageModal() {
+  document.getElementById("imageModal").style.display = "none";
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeImageModal(); });
+
+// ─── Helper ─────────────────────────────────────────────────────
+function scoreCls(label) {
+  const m = { "KRITIS":"kritis","TINGGI":"tinggi","SEDANG":"sedang","RENDAH":"rendah" };
+  return m[label] || "none";
+}
+</script>
+</body>
+</html>
