@@ -1,2 +1,2 @@
 # Damages-Road-Detection-for-Repair-Recomendation
-this sistem is trained with yolo
+this sistem was trained with yolo
